@@ -1,0 +1,13 @@
+name: Test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check and IP4P tests
+        run: |
+          for f in Scripts/*.js; do node --check "$f"; done
+          node tests/ip4p.test.js
