@@ -1,0 +1,26 @@
+name: Sync upstream
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge upstream mc2u/Loon
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/mc2u/Loon.git
+          git fetch upstream main
+          git merge --no-edit upstream/main
+          git push
+      - name: Syntax check and IP4P tests
+        run: |
+          for f in Scripts/*.js; do node --check "$f"; done
+          node tests/ip4p.test.js
