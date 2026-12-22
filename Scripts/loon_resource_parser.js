@@ -2078,6 +2078,7 @@ function finish(content, fromUserAgent) {
     (tail ? "（" + tail + "）" : "") +
     "，耗时=" + (Date.now() - processStartedAt) + "ms");
   if (type === 1) console.log("[解析器][提示] Loon 会自动排除流量信息等节点，数量有出入属正常");
+  result = ip4pApply(result); // IP4P add-on hook (fork-local)
   $done(result);
 }
 var uriConvertStats = { converted: 0, kept: 0, reasons: {} };
@@ -2647,3 +2648,71 @@ function buildUriItem(rawLine, forcedProfile) {
   if (ua && type === 1) refetchWithUserAgent();
   else finish(typeof $resource !== "undefined" ? $resource : "");
 })();
+
+
+// ===== IP4P add-on (fork-local, not upstream) =====
+// Decodes IP4P server addresses (2001::{port}:{ipv4-hi16}:{ipv4-lo16})
+// in the parser output and rewrites server/port to the real IPv4 endpoint.
+// Hooked in finish() right before $done(result); keep this segment at the
+// end of the file so upstream syncs stay conflict-free.
+// Enabled by the `ip4p` plugin argument (switch, default on in the .lpx).
+// TODO: domain servers whose AAAA record is IP4P need an async $dns.query
+// pass before $done; not implemented yet (pending subscription form).
+
+function ip4pEnabled() {
+  var arg = typeof $argument !== "undefined" ? $argument : null;
+  if (!arg || typeof arg !== "object") return false;
+  return arg.ip4p === true || arg.ip4p === "true";
+}
+
+function ip4pDecode(addr) {
+  var s = String(addr || "").trim().replace(/^\[/, "").replace(/\]$/, "").toLowerCase();
+  if (s.indexOf(":") < 0) return null;
+  var halves = s.split("::");
+  if (halves.length > 2) return null;
+  var head = halves[0] ? halves[0].split(":") : [];
+  var tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  var groups;
+  if (halves.length === 2) {
+    var missing = 8 - head.length - tail.length;
+    if (missing < 1) return null;
+    groups = head.concat(new Array(missing).fill("0"), tail);
+  } else {
+    groups = head;
+  }
+  if (groups.length !== 8) return null;
+  var n = groups.map(function (g) { return /^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN; });
+  if (n.some(function (x) { return isNaN(x); })) return null;
+  // 2001:0000:0000:0000:0000:{port}:{ipv4-hi16}:{ipv4-lo16}
+  if (n[0] !== 0x2001 || n[1] !== 0 || n[2] !== 0 || n[3] !== 0 || n[4] !== 0) return null;
+  if (!n[5]) return null;
+  return {
+    ip: [n[6] >> 8, n[6] & 255, n[7] >> 8, n[7] & 255].join("."),
+    port: n[5]
+  };
+}
+
+function ip4pApply(text) {
+  if (!ip4pEnabled() || typeof text !== "string" || !text) return text;
+  var changed = 0;
+  var out = text.split("\n").map(function (line) {
+    // URI form: scheme://...@[2001::...]:port...
+    var uri = line.replace(/@\[([0-9a-fA-F:]+)\]:\d+/, function (m, host) {
+      var d = ip4pDecode(host);
+      if (!d) return m;
+      changed++;
+      return "@" + d.ip + ":" + d.port;
+    });
+    if (uri !== line) return uri;
+    // Loon native form: name = protocol,server,port,...
+    var m = line.match(/^([^=]+)=([^,]+),([^,]+),(\d+)(.*)$/);
+    if (!m) return line;
+    var d2 = ip4pDecode(m[3].trim().replace(/^"|"$/g, ""));
+    if (!d2) return line;
+    changed++;
+    return m[1] + "=" + m[2] + "," + d2.ip + "," + d2.port + m[5];
+  }).join("\n");
+  if (changed) console.log("[解析器][IP4P] 已转换 " + changed + " 个节点");
+  return out;
+}
+// ===== end IP4P add-on =====

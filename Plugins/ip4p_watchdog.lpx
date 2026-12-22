@@ -1,0 +1,15 @@
+#!name=IP4P 节点自愈
+#!desc=每 2 分钟检测指定节点，节点不通但直连正常时，经 Loon 本地 MCP HTTP API 自动刷新订阅（解析器在刷新时重新解码 IP4P）。token 只填在本地插件参数里，不要分享已填 token 的配置。
+#!author=chas0000
+#!tag=IP4P,节点,订阅,自愈
+#!loon_version=3.5.1(983)
+#!homepage=https://github.com/chas0000/Loon_diy
+
+[Argument]
+subName = input,"",tag=订阅名,desc=要自动刷新的节点订阅名称
+nodeName = input,"",tag=节点名,desc=要检测的节点名称（订阅里的节点名）
+token = input,"",tag=MCP Token,desc=Loon MCP 的 Bearer token，只存本地
+cooldownMin = select,"10","5","15","30",tag=刷新冷却(分钟),desc=两次自动刷新尝试的最小间隔
+
+[Script]
+cron "*/2 * * * *" then script("https://raw.githubusercontent.com/chas0000/Loon_diy/main/Scripts/ip4p_watchdog.js", {${subName}, ${nodeName}, ${token}, ${cooldownMin}}) with tag="IP4P 节点自愈", timeout=60

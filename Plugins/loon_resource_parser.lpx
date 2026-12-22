@@ -5,7 +5,7 @@
 #!system=
 #!system_version=
 #!loon_version=3.5.1(998)
-#!homepage=https://github.com/mc2u/Loon
+#!homepage=https://github.com/chas0000/Loon_diy
 #!icon=https://raw.githubusercontent.com/Loon0x00/Loon0x00.github.io/main/static/img/loon.png
 #!date=2026-09-22 00:00:00
 #!type=parser
@@ -24,5 +24,7 @@ importNodes = input,"",tag=导入节点,desc=粘贴要导入的节点链接（�
 tlsProfile = select,"不处理","global","default","safari-ios18","safari-ios-26","chrome","chrome147",tag=TLS ClientHello 指纹,desc= 修改订阅自带的指纹 没问题不要改 safari-ios-26和chrome147为X25519MLKEM768
 timeout = select,"30","60","120","300",tag=超时配置,desc=设置解析器超时时间默认 30 秒
 
+ip4p = switch,true,tag=IP4P 解析,desc=把 IP4P 地址(2001::端口:IPv4)转换为真实 IP 和端口
+
 [Script]
-generic then script("https://raw.githubusercontent.com/mc2u/Loon/refs/heads/main/Scripts/loon_resource_parser.js", {${pre}, ${suf}, ${emoji}, ${rename}, ${sort}, ${exc}, ${ua}, ${userAgent}, ${noCache}, ${importNodes}, ${tlsProfile}}) with tag="资源解析器", img_url="https://raw.githubusercontent.com/Loon0x00/Loon0x00.github.io/main/static/img/loon.png", timeout=${timeout}
+generic then script("https://raw.githubusercontent.com/chas0000/Loon_diy/main/Scripts/loon_resource_parser.js", {${pre}, ${suf}, ${emoji}, ${rename}, ${sort}, ${exc}, ${ua}, ${userAgent}, ${noCache}, ${importNodes}, ${tlsProfile}, ${ip4p}}) with tag="资源解析器", img_url="https://raw.githubusercontent.com/Loon0x00/Loon0x00.github.io/main/static/img/loon.png", timeout=${timeout}
